@@ -10,20 +10,27 @@ public class HTMLTerminal : MonoBehaviour
     [SerializeField] private TMP_Text _outputText;
     [SerializeField] private TMP_Text _consoleText;
     [SerializeField] private Button _submitButton;
-    [SerializeField] private Button _clearButton;  // Кнопка для очистки
+    [SerializeField] private Button _clearButton; // Кнопка для очистки
     [SerializeField] private SpriteRenderer _spriteRenderer;
-    [SerializeField] private AudioSource _audioSource;  // Для проигрывания звука
+    [SerializeField] private AudioSource _audioSource; // Для проигрывания звука
     [SerializeField] private AudioClip[] _soundClips;
 
-    // Добавляем массив спрайтов, которые можно будет выбирать по имени
-    [SerializeField] private Sprite[] _availableSprites;  // Массив доступных спрайтов
+    [SerializeField] private Sprite[] _availableSprites; // Массив доступных спрайтов
 
-    private void Start()
+    public event System.Action<string> OnCommandExecuted; // Событие для других скриптов
+
+    private void OnEnable()
     {
-        _terminalUI.SetActive(false);
         _consoleText.text = "";
         _submitButton.onClick.AddListener(HandleCommand);
-        _clearButton.onClick.AddListener(ClearConsole); // Подключаем очистку консоли по кнопке
+        _clearButton.onClick.AddListener(ClearConsole);
+    }
+
+    private void OnDisable()
+    {
+        _consoleText.text = "";
+        _submitButton.onClick.RemoveListener(HandleCommand);
+        _clearButton.onClick.RemoveListener(ClearConsole);
     }
 
     private void Update()
@@ -39,8 +46,8 @@ public class HTMLTerminal : MonoBehaviour
         _terminalUI.SetActive(state);
         if (state)
         {
-            _outputText.text = "Welcome to the HTML-like terminal.\nEnter a command:";
-            _inputField.text = "";  // Очищаем поле ввода только при открытии
+            _outputText.text = "Добро пожаловать в терминал HTML.\nВведите команду:";
+            _inputField.text = "";
             _inputField.Select();
             _inputField.ActivateInputField();
         }
@@ -50,26 +57,23 @@ public class HTMLTerminal : MonoBehaviour
     {
         string input = _inputField.text.Trim();
 
-        // Если поле ввода пустое — ничего не делаем
         if (string.IsNullOrEmpty(input))
         {
-            DisplayToConsole("No command entered.");
+            DisplayToConsole("Команда не введена.");
             return;
         }
 
-        // Обрабатываем команду
         string result = ParseHTML(input);
 
-        // Добавляем команду и результат в терминал
         _outputText.text += $"\n> {input}";
         _outputText.text += $"\n{result}";
 
-        // Показываем результат в консоли
         DisplayToConsole(result);
 
-        // Не очищаем поле автоматически
-        _inputField.text = "";  // Очищаем поле ввода после выполнения команды
-        _inputField.ActivateInputField(); // Снова активируем поле ввода
+        _inputField.text = "";
+        _inputField.ActivateInputField();
+
+        OnCommandExecuted?.Invoke(input); // Вызов события при выполнении команды
     }
 
     private string ParseHTML(string input)
@@ -93,20 +97,20 @@ public class HTMLTerminal : MonoBehaviour
             if (ColorUtility.TryParseHtmlString(color, out Color newColor))
             {
                 _spriteRenderer.color = newColor;
-                return $"Color changed to {color}.";
+                return $"Цвет изменён на {color}.";
             }
-            return $"Invalid color value: {color}.";
+            return $"Неверное значение цвета: {color}.";
         }
         else if (input.StartsWith("<sprite=") && input.EndsWith(">"))
         {
             string spriteName = input.Substring(8, input.Length - 9);
-            Sprite newSprite = FindSpriteByName(spriteName); // Теперь эта функция найдёт спрайт по имени
+            Sprite newSprite = FindSpriteByName(spriteName);
             if (newSprite != null)
             {
                 _spriteRenderer.sprite = newSprite;
-                return $"Sprite changed to {spriteName}.";
+                return $"Спрайт изменён на {spriteName}.";
             }
-            return $"Sprite '{spriteName}' not found.";
+            return $"Спрайт '{spriteName}' не найден.";
         }
         else if (input.StartsWith("<scale=") && input.EndsWith(">"))
         {
@@ -114,41 +118,39 @@ public class HTMLTerminal : MonoBehaviour
             if (float.TryParse(scaleValue, out float newScale))
             {
                 _spriteRenderer.transform.localScale = new Vector3(newScale, newScale, 1);
-                return $"Scale changed to {newScale}.";
+                return $"Масштаб изменён на {newScale}.";
             }
-            return $"Invalid scale value: {scaleValue}.";
+            return $"Неверное значение масштаба: {scaleValue}.";
         }
         else if (input.StartsWith("<opacity=") && input.EndsWith(">"))
         {
-            string opacityValue = input.Substring(9, input.Length - 10); // Извлекаем значение прозрачности
+            string opacityValue = input.Substring(9, input.Length - 10);
             if (int.TryParse(opacityValue, out int opacity) && opacity >= 0 && opacity <= 255)
             {
-                // Преобразуем значение от 0-255 в диапазон от 0-1 для Unity
                 float normalizedOpacity = opacity / 255f;
                 Color currentColor = _spriteRenderer.color;
                 _spriteRenderer.color = new Color(currentColor.r, currentColor.g, currentColor.b, normalizedOpacity);
 
-                return $"Opacity set to {opacity}.";
+                return $"Прозрачность установлена на {opacity}.";
             }
-            return $"Invalid opacity value. Please enter a value between 0 and 255.";
+            return $"Неверное значение прозрачности. Укажите значение от 0 до 255.";
         }
         else if (input.StartsWith("<rotate=") && input.EndsWith(">"))
         {
             string rotationValue = input.Substring(8, input.Length - 9);
             if (float.TryParse(rotationValue, out float rotation))
             {
-                _spriteRenderer.transform.rotation = Quaternion.Euler(0, 0, rotation); // Поворот объекта
-                return $"Rotation changed to {rotation} degrees.";
+                _spriteRenderer.transform.Rotate(0, 0, rotation);
+                return $"Поворот изменён на дополнительные {rotation} градусов.";
             }
-            return $"Invalid rotation value: {rotationValue}.";
+            return $"Неверное значение поворота: {rotationValue}.";
         }
         else if (input.StartsWith("<reset>"))
         {
-            // Сбрасываем значения по умолчанию
             _spriteRenderer.color = Color.white;
             _spriteRenderer.transform.localScale = Vector3.one;
             _spriteRenderer.transform.rotation = Quaternion.identity;
-            return "Sprite reset to default settings.";
+            return "Спрайт сброшен к настройкам по умолчанию.";
         }
         else if (input.StartsWith("<playsound=") && input.EndsWith(">"))
         {
@@ -157,38 +159,38 @@ public class HTMLTerminal : MonoBehaviour
             if (sound != null)
             {
                 _audioSource.PlayOneShot(sound);
-                return $"Playing sound: {soundName}.";
+                return $"Воспроизведение звука: {soundName}.";
             }
-            return $"Sound '{soundName}' not found.";
+            return $"Звук '{soundName}' не найден.";
         }
         else if (input.StartsWith("<help>"))
         {
-            return "Available commands:\n" +
-                   "<b></b> - Bold text\n" +
-                   "<i></i> - Italic text\n" +
-                   "<color=></color> - Change text or sprite color\n" +
-                   "<sprite=></sprite> - Change sprite\n" +
-                   "<scale=></scale> - Scale sprite\n" +
-                   "<opacity=></opacity> - Change sprite opacity\n" +
-                   "<rotate=></rotate> - Rotate sprite\n" +
-                   "<reset> - Reset sprite properties\n" +
-                   "<playsound=></playsound> - Play sound\n" +
-                   "<help> - Show this help menu";
+            return "Доступные команды:\n" +
+                   "<b></b> - Сделать текст жирным\n" +
+                   "<i></i> - Сделать текст курсивом\n" +
+                   "<color=></color> - Изменить цвет текста или спрайта\n" +
+                   "<sprite=></sprite> - Изменить спрайт\n" +
+                   "<scale=></scale> - Изменить масштаб спрайта\n" +
+                   "<opacity=></opacity> - Изменить прозрачность спрайта (0-255)\n" +
+                   "<rotate=></rotate> - Повернуть спрайт на указанное количество градусов\n" +
+                   "<reset> - Сбросить свойства спрайта\n" +
+                   "<playsound=></playsound> - Проиграть звук\n" +
+                   "<help> - Показать это меню помощи";
         }
         else
         {
-            return "Unknown command or invalid HTML-like syntax.";
+            return "Неизвестная команда или неверный синтаксис HTML.";
         }
     }
 
     private Sprite FindSpriteByName(string name)
     {
-        foreach (Sprite sprite in _availableSprites) // Ищем спрайт по имени в массиве _availableSprites
+        foreach (Sprite sprite in _availableSprites)
         {
             if (sprite.name == name)
                 return sprite;
         }
-        return null; // Если спрайт не найден
+        return null;
     }
 
     private AudioClip FindSoundByName(string name)
@@ -203,10 +205,9 @@ public class HTMLTerminal : MonoBehaviour
 
     private void DisplayToConsole(string message)
     {
-        _consoleText.text = message; // Показываем сообщение в консоли
+        _consoleText.text = message;
     }
 
-    // Очищаем консоль при нажатии кнопки "Clear"
     private void ClearConsole()
     {
         _consoleText.text = "";
