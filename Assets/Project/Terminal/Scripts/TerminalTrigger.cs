@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 public class TerminalTrigger : MonoBehaviour
 {
     [SerializeField] private GameObject _buttonPrompt;
-    [SerializeField] private KeyCode _buttonInteractionOpen = KeyCode.E; // Клавиша для открытия терминала
-    [SerializeField] private KeyCode _buttonInteractionClose = KeyCode.Escape; // Клавиша для закрытия терминала
+    [SerializeField] private KeyCode _buttonInteractionOpen = KeyCode.E;
+    [SerializeField] private KeyCode _buttonInteractionClose = KeyCode.Escape;
     [SerializeField] private GameObject _terminalObj;
     [SerializeField] private PlayerMoveController _playerMoveController;
     [SerializeField] private Volume _terminalVolume;
@@ -14,7 +14,7 @@ public class TerminalTrigger : MonoBehaviour
 
     private void Start()
     {
-        CloseTerminal(); // Убедимся, что терминал закрыт изначально
+        CloseTerminal();
         _buttonPrompt.SetActive(false);
     }
 
@@ -47,21 +47,21 @@ public class TerminalTrigger : MonoBehaviour
         {
             _isPlayerInside = false;
             _buttonPrompt.SetActive(false);
-            CloseTerminal(); // Закрываем терминал, если игрок уходит
+            CloseTerminal();
         }
     }
 
     private void OpenTerminal()
     {
         _terminalObj.SetActive(true);
-        _terminalVolume.weight = 1.0f; // Включаем эффект
-        _playerMoveController.enabled = false; // Отключаем управление игроком
+        _terminalVolume.weight = 1.0f;
+        _playerMoveController.enabled = false;
     }
 
     public void CloseTerminal()
     {
         _terminalObj.SetActive(false);
-        _terminalVolume.weight = 0.0f; // Выключаем эффект
-        _playerMoveController.enabled = true; // Включаем управление игроком
+        _terminalVolume.weight = 0.0f;
+        _playerMoveController.enabled = true;
     }
 }

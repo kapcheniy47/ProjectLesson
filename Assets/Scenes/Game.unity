@@ -3079,6 +3079,7 @@ GameObject:
   - component: {fileID: 283304899}
   - component: {fileID: 283304898}
   - component: {fileID: 283304900}
+  - component: {fileID: 283304901}
   m_Layer: 5
   m_Name: Terminal 1
   m_TagString: Untagged
@@ -3171,6 +3172,28 @@ MonoBehaviour:
   _audioSource: {fileID: 0}
   _soundClips: []
   _availableSprites: []
+--- !u!95 &283304901
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 283304896}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 2edccfb4c41111b40b3bd2c7fbf56efb, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &300320097
 GameObject:
   m_ObjectHideFlags: 0
@@ -11520,7 +11543,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.326}
   m_AnchorMax: {x: 1, y: 0.9166297}
-  m_AnchoredPosition: {x: -2.682129, y: 2.2487946}
+  m_AnchoredPosition: {x: -2.682129, y: 2.2487793}
   m_SizeDelta: {x: -41.0968, y: 1.3690186}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &974960477
@@ -20181,7 +20204,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0.84016585, y: 0.31640747}
-  m_AnchoredPosition: {x: 9.053101, y: 4.1088867}
+  m_AnchoredPosition: {x: 9.053223, y: 4.1088867}
   m_SizeDelta: {x: -17.633545, y: -16.555786}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1696247204
@@ -24588,7 +24611,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -145.33002, y: -67.16199}
+  m_AnchoredPosition: {x: -145.33008, y: -67.16199}
   m_SizeDelta: {x: 56.348022, y: 39.809998}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2017539131
