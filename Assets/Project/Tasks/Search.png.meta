@@ -113,7 +113,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Search
+      name: SEARCH
       rect:
         serializedVersion: 2
         x: 7
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Search: -7637943888899217515
+      SEARCH: -7637943888899217515
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

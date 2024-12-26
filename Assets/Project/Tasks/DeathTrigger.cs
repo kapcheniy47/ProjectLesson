@@ -1,14 +1,16 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class DeathTrigger : MonoBehaviour
 {
+    [SerializeField] private AudioClip _soundTrigger;
+    [SerializeField] private AudioSource _soundSource;
+    [SerializeField] private GameObject _panelWinOrLose;
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (collision.CompareTag("Player"))
         {
-            SceneManager.LoadScene(0);
+            _soundSource.PlayOneShot(_soundTrigger);
+            _panelWinOrLose.SetActive(true);
         }
     }
-
 }
