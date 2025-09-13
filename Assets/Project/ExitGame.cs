@@ -1,28 +1,25 @@
-using UnityEngine;
+﻿using UnityEngine;
 using TMPro;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class ExitGameOnButtonClick : MonoBehaviour
+public class ExitGame : MonoBehaviour
 {
     [SerializeField] private Button exitButton;
-    [SerializeField] private Button restartButton;
 
     private void Start()
     {
-        if (exitButton != null & restartButton != null)
+        if (exitButton != null)
         {
-            exitButton.onClick.AddListener(BackToMenu);
-            restartButton.onClick.AddListener(RestartGame);
+            exitButton.onClick.AddListener(QuitGame);
         }
     }
-
-    private void BackToMenu()
+    private void QuitGame()
     {
-        SceneManager.LoadScene(0);
-    }
-    private void RestartGame()
-    {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit(); // ������� ���������� � �����
+#endif
     }
 }
