@@ -10,14 +10,14 @@ public class HTMLTerminal : MonoBehaviour
     [SerializeField] private TMP_Text _outputText;
     [SerializeField] private TMP_Text _consoleText;
     [SerializeField] private Button _submitButton;
-    [SerializeField] private Button _clearButton; // Кнопка для очистки
+    [SerializeField] private Button _clearButton;
     [SerializeField] private SpriteRenderer _spriteRenderer;
-    [SerializeField] private AudioSource _audioSource; // Для проигрывания звука
+    [SerializeField] private AudioSource _audioSource;
     [SerializeField] private AudioClip[] _soundClips;
 
-    [SerializeField] private Sprite[] _availableSprites; // Массив доступных спрайтов
+    [SerializeField] private Sprite[] _availableSprites;
 
-    public event System.Action<string> OnCommandExecuted; // Событие для других скриптов
+    public event System.Action<string> OnCommandExecuted;
 
     private void OnEnable()
     {
@@ -74,7 +74,7 @@ public class HTMLTerminal : MonoBehaviour
         _inputField.text = "";
         _inputField.ActivateInputField();
 
-        OnCommandExecuted?.Invoke(input); // Вызов события при выполнении команды
+        OnCommandExecuted?.Invoke(input);
     }
 
     private string ParseHTML(string input)
@@ -167,12 +167,12 @@ public class HTMLTerminal : MonoBehaviour
         else if (input.StartsWith("<help>"))
         {
             return "Доступные команды:\n" +
-                   "<color=> - Изменить цвет объекта \n" +
-                   "<sprite=> - Изменить изображение объекта\n" +
-                   "<scale=> - Изменить масштаб объекта\n" +
-                   "<opacity=> - Изменить прозрачность объекта (0-255)\n" +
-                   "<rotate=> - Повернуть объект на указанное количество градусов\n" +
-                   "<reset> - Сбросить свойства объекта\n" +
+                   //"<color=> - Изменить цвет объекта \n" +
+                   "<sprite=> - Изменить изображение объекта (после равно указывается название изображения)\n" +
+                   "<scale=> - Изменить масштаб объекта (после равно указывается значение от 0 до 25)\n" +
+                   "<opacity=> - Изменить прозрачность объекта (после равно указывается значение от 0 до 255)\n" +
+                   "<rotate=> - Повернуть объект на указанное количество градусов (после равно указывается значение)\n" +
+                   //"<reset> - Сбросить свойства объекта\n" +
                    "<help> - Показать это меню помощи";
         }
         else

@@ -4,11 +4,10 @@ using UnityEngine.UI;
 
 public class ExitGameOnButtonClick : MonoBehaviour
 {
-    [SerializeField] private Button exitButton; // Кнопка, при нажатии на которую игра закроется
+    [SerializeField] private Button exitButton;
 
     private void Start()
     {
-        // Проверяем, есть ли кнопка, и подписываемся на её нажатие
         if (exitButton != null)
         {
             exitButton.onClick.AddListener(QuitGame);
@@ -22,7 +21,7 @@ public class ExitGameOnButtonClick : MonoBehaviour
     private void QuitGame()
     {
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false; // Остановить игру в редакторе
+        UnityEditor.EditorApplication.isPlaying = false;
 #else
             Application.Quit(); // Закрыть приложение в билде
 #endif
