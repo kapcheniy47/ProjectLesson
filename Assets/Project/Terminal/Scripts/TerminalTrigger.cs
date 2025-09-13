@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 public class TerminalTrigger : MonoBehaviour
 {
     [SerializeField] private GameObject _buttonPrompt;
-    [SerializeField] private KeyCode _buttonInteractionOpen = KeyCode.E;
+    [SerializeField] private KeyCode _buttonInteractionOpen = KeyCode.Q;
     [SerializeField] private KeyCode _buttonInteractionClose = KeyCode.Escape;
     [SerializeField] private GameObject _terminalObj;
     [SerializeField] private PlayerMoveController _playerMoveController;
@@ -22,9 +22,17 @@ public class TerminalTrigger : MonoBehaviour
     {
         if (!_isPlayerInside) return;
 
-        if (Input.GetKeyDown(_buttonInteractionOpen) && !_terminalObj.activeSelf)
+        if (Input.GetKeyDown(_buttonInteractionOpen))
         {
-            OpenTerminal();
+            // Если терминал закрыт - открываем, если открыт - закрываем
+            if (!_terminalObj.activeSelf)
+            {
+                OpenTerminal();
+            }
+            else
+            {
+                CloseTerminal();
+            }
         }
         else if (Input.GetKeyDown(_buttonInteractionClose) && _terminalObj.activeSelf)
         {

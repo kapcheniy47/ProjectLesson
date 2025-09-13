@@ -1,29 +1,28 @@
 using UnityEngine;
 using TMPro;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class ExitGameOnButtonClick : MonoBehaviour
 {
     [SerializeField] private Button exitButton;
+    [SerializeField] private Button restartButton;
 
     private void Start()
     {
-        if (exitButton != null)
+        if (exitButton != null & restartButton != null)
         {
-            exitButton.onClick.AddListener(QuitGame);
-        }
-        else
-        {
-            Debug.LogError("Exit button is not assigned in the inspector!");
+            exitButton.onClick.AddListener(BackToMenu);
+            restartButton.onClick.AddListener(RestartGame);
         }
     }
 
-    private void QuitGame()
+    private void BackToMenu()
     {
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit(); // Закрыть приложение в билде
-#endif
+        SceneManager.LoadScene(0);
+    }
+    private void RestartGame()
+    {
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 }
