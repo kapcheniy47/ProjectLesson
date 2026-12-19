@@ -685,7 +685,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!95 &60614832
 Animator:
   serializedVersion: 7
@@ -1283,7 +1283,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!212 &163466832
 SpriteRenderer:
   serializedVersion: 2
@@ -1859,7 +1859,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!95 &177229307
 Animator:
   serializedVersion: 7
@@ -3037,7 +3037,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &283304897
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6655,7 +6655,7 @@ Transform:
   m_GameObject: {fileID: 572621348}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.16, y: -2.9, z: 0}
+  m_LocalPosition: {x: 0, y: -2.91, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9146,7 +9146,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!95 &856195828
 Animator:
   serializedVersion: 7
@@ -12806,7 +12806,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   _openTargetWeight: 1
-  _closeDuration: 0
+  _closeDuration: 0.1
   _closeCurve:
     serializedVersion: 2
     m_Curve:
@@ -21970,7 +21970,7 @@ MonoBehaviour:
   m_margin: {x: 0, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
-  m_hasFontAssetChanged: 1
+  m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!222 &1548854870
@@ -28485,7 +28485,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1781446159
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -29464,7 +29464,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!95 &1885018273
 Animator:
   serializedVersion: 7
@@ -29721,16 +29721,16 @@ Rigidbody2D:
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_GravityScale: 3
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 6200000, guid: d9b88ca332cea914ebcc5ac930ab551f, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 0
+  m_Interpolate: 1
   m_SleepingMode: 1
-  m_CollisionDetection: 0
+  m_CollisionDetection: 1
   m_Constraints: 4
 --- !u!70 &1893214163
 CapsuleCollider2D:
@@ -29781,9 +29781,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5904cbcf26abd8d47ada33e8686ab245, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _moveSpeed: 6
+  _moveSpeed: 5
   _jumpForce: 15
-  _groundCheckRadius: 1
+  _jumpCutMultiplier: 0.45
+  _useAcceleration: 1
+  _acceleration: 45
+  _deceleration: 60
+  _airControlMultiplier: 0.5
+  _coyoteTime: 0.1
+  _jumpBufferTime: 0.1
+  _groundCheckRadius: 0.15
   _groundLayer:
     serializedVersion: 2
     m_Bits: 64
@@ -29791,6 +29798,7 @@ MonoBehaviour:
   _rigidbodyPlayer: {fileID: 1893214162}
   _animationController: {fileID: 1893214165}
   _spriteRenderer: {fileID: 1938967059}
+  _spriteFacesRight: 0
 --- !u!114 &1893214165
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -29805,6 +29813,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _animatorPlayer: {fileID: 1893214168}
   _idleDelay: 0.1
+  _walkThreshold: 0.1
 --- !u!4 &1893214166
 Transform:
   m_ObjectHideFlags: 0
@@ -32411,7 +32420,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!95 &2100342774
 Animator:
   serializedVersion: 7
