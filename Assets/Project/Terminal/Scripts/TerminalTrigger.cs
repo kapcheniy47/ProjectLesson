@@ -15,24 +15,20 @@ public class TerminalTrigger : MonoBehaviour
     [SerializeField] private LayerMask _lightLayerMask;
 
     [Header("Open Transition (0 -> 1)")]
-    [Tooltip("Длительность плавного появления терминала, сек")]
     [SerializeField] private float _openDuration = 1.0f;
-    [Tooltip("Кривая плавности при открытии")]
     [SerializeField] private AnimationCurve _openCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
-    [Tooltip("Целевой weight терминала в открытом состоянии")]
     [SerializeField][Range(0f, 1f)] private float _openTargetWeight = 1f;
 
     [Header("Close Transition (1 -> 0)")]
-    [Tooltip("Длительность плавного исчезновения терминала, сек")]
     [SerializeField] private float _closeDuration = 0.7f;
-    [Tooltip("Кривая плавности при закрытии")]
     [SerializeField] private AnimationCurve _closeCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
-    [Tooltip("Целевой weight терминала в закрытом состоянии")]
     [SerializeField][Range(0f, 1f)] private float _closeTargetWeight = 0f;
 
-    private bool _isPlayerInside = false;
+    private bool _isPlayerInside;
     private Coroutine _transitionCoroutine;
     private int _defaultCullingMask;
+
+    private bool IsTerminalOpen => _terminalObj != null && _terminalObj.activeSelf;
 
     private void Awake()
     {
@@ -43,29 +39,37 @@ public class TerminalTrigger : MonoBehaviour
     private void Start()
     {
         if (_transitionCoroutine != null) StopCoroutine(_transitionCoroutine);
-        _terminalObj.SetActive(false);
-        _pcObj.SetActive(false);
-        _playerMoveController.enabled = true;
-        _terminalVolume.weight = _closeTargetWeight;
-
-        _buttonPrompt.SetActive(false);
+        if (_terminalObj != null) _terminalObj.SetActive(false);
+        if (_pcObj != null) _pcObj.SetActive(false);
+        if (_playerMoveController != null) _playerMoveController.enabled = true;
+        if (_terminalVolume != null) _terminalVolume.weight = _closeTargetWeight;
+        if (_buttonPrompt != null) _buttonPrompt.SetActive(false);
     }
 
     private void Update()
     {
+        // Терминал открыт — Q не читаем ВООБЩЕ, она уходит в ввод текста.
+        if (IsTerminalOpen)
+        {
+            if (Input.GetKeyDown(_buttonInteractionClose))
+                CloseTerminal();
+
+            return;
+        }
+
+        // Watchdog: терминал выключил кто-то другой — дочищаем за ним,
+        // иначе ПК остаётся висеть, а управление игроком отключено навсегда.
+        if (_pcObj != null && _pcObj.activeSelf)
+        {
+            Debug.LogWarning("[TerminalTrigger] _terminalObj выключен извне. Другой скрипт закрывает терминал напрямую — дочищаю состояние.", this);
+            CloseTerminal();
+            return;
+        }
+
         if (!_isPlayerInside) return;
 
         if (Input.GetKeyDown(_buttonInteractionOpen))
-        {
-            if (!_terminalObj.activeSelf)
-                OpenTerminal();
-            else
-                CloseTerminal();
-        }
-        else if (Input.GetKeyDown(_buttonInteractionClose) && _terminalObj.activeSelf)
-        {
-            CloseTerminal();
-        }
+            OpenTerminal();
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
@@ -73,7 +77,7 @@ public class TerminalTrigger : MonoBehaviour
         if (collision.CompareTag("Player"))
         {
             _isPlayerInside = true;
-            _buttonPrompt.SetActive(true);
+            if (_buttonPrompt != null) _buttonPrompt.SetActive(true);
         }
     }
 
@@ -82,37 +86,68 @@ public class TerminalTrigger : MonoBehaviour
         if (collision.CompareTag("Player"))
         {
             _isPlayerInside = false;
-            _buttonPrompt.SetActive(false);
+            if (_buttonPrompt != null) _buttonPrompt.SetActive(false);
             CloseTerminal();
         }
     }
 
     private void OpenTerminal()
     {
+        if (_terminalObj == null)
+        {
+            Debug.LogWarning("[TerminalTrigger] Невозможно открыть: _terminalObj не назначен или уничтожен.", this);
+            return;
+        }
+
+        if (_pcObj == null)
+            Debug.LogWarning("[TerminalTrigger] _pcObj не назначен в инспекторе — ПК не будет включаться/выключаться.", this);
+
         if (_cameraPlayer != null)
             _cameraPlayer.cullingMask &= ~_lightLayerMask.value;
 
         _terminalObj.SetActive(true);
-        _pcObj.SetActive(true);
-        _playerMoveController.enabled = false;
+        if (_pcObj != null) _pcObj.SetActive(true);
+        if (_playerMoveController != null) _playerMoveController.enabled = false;
+
         StartTransition(open: true);
     }
 
     public void CloseTerminal()
     {
-        if (_cameraPlayer != null)
-            _cameraPlayer.cullingMask = _defaultCullingMask;
+        bool wasOpen = IsTerminalOpen;
 
-        _terminalObj.SetActive(false);
-        _pcObj.SetActive(false);
-        _playerMoveController.enabled = true;
-        StartTransition(open: false);
+        // Гасим оба объекта безусловно — что бы ни случилось, ПК не останется висеть.
+        if (_terminalObj != null) _terminalObj.SetActive(false);
+        if (_pcObj != null) _pcObj.SetActive(false);
+
+        if (_cameraPlayer != null) _cameraPlayer.cullingMask = _defaultCullingMask;
+        if (_playerMoveController != null) _playerMoveController.enabled = true;
+
+        if (_terminalObj == null)
+        {
+            if (_transitionCoroutine != null)
+            {
+                StopCoroutine(_transitionCoroutine);
+                _transitionCoroutine = null;
+            }
+            if (_terminalVolume != null) _terminalVolume.weight = _closeTargetWeight;
+            return;
+        }
+
+        // Переход запускаем, только если есть что гасить.
+        bool needFade = _terminalVolume != null &&
+                        !Mathf.Approximately(_terminalVolume.weight, _closeTargetWeight);
+
+        if (wasOpen || needFade)
+            StartTransition(open: false);
     }
 
     // ------- Плавный переход ---------
 
     private void StartTransition(bool open)
     {
+        if (_terminalVolume == null) return;
+
         if (_transitionCoroutine != null) StopCoroutine(_transitionCoroutine);
         _transitionCoroutine = StartCoroutine(TransitionRoutine(open));
     }
@@ -122,10 +157,8 @@ public class TerminalTrigger : MonoBehaviour
         float duration = open ? _openDuration : _closeDuration;
         AnimationCurve curve = open ? _openCurve : _closeCurve;
         float targetWeight = open ? _openTargetWeight : _closeTargetWeight;
-
         float startWeight = _terminalVolume.weight;
 
-        // Если длительность <= 0 — ставим сразу
         if (duration <= 0f)
         {
             _terminalVolume.weight = targetWeight;
@@ -138,9 +171,7 @@ public class TerminalTrigger : MonoBehaviour
         {
             t += Time.unscaledDeltaTime / duration;
             float curveT = curve.Evaluate(Mathf.Clamp01(t));
-
             _terminalVolume.weight = Mathf.Lerp(startWeight, targetWeight, curveT);
-
             yield return null;
         }
 

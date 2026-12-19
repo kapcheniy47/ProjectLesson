@@ -40,7 +40,7 @@ MonoBehaviour:
   active: 1
   intensity:
     m_OverrideState: 1
-    m_Value: 0.491
+    m_Value: 0.542
 --- !u!114 &-7206686831296758951
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -56,7 +56,7 @@ MonoBehaviour:
   active: 1
   intensity:
     m_OverrideState: 1
-    m_Value: 0.281
+    m_Value: 0.4
   xMultiplier:
     m_OverrideState: 1
     m_Value: 1
@@ -101,6 +101,9 @@ MonoBehaviour:
     m_OverrideState: 0
     m_Value: {r: 1, g: 1, b: 1, a: 1}
   highQualityFiltering:
+    m_OverrideState: 0
+    m_Value: 0
+  filter:
     m_OverrideState: 0
     m_Value: 0
   downscale:
@@ -205,7 +208,7 @@ MonoBehaviour:
     m_Value: 0.5
   vignetteEffect:
     m_OverrideState: 1
-    m_Value: 0.612
+    m_Value: 0.207
   startingPosition:
     m_OverrideState: 1
     m_Value: 1.212
@@ -217,7 +220,7 @@ MonoBehaviour:
     m_Value: 0.46
   streaksLength:
     m_OverrideState: 1
-    m_Value: 0.075
+    m_Value: 0.173
   streaksOrientation:
     m_OverrideState: 1
     m_Value: 0

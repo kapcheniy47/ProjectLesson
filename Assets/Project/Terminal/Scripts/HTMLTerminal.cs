@@ -1,213 +1,457 @@
-using UnityEngine;
-using UnityEngine.UI;
-using TMPro;
+п»їusing System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 public class HTMLTerminal : MonoBehaviour
 {
+    [Header("UI")]
     [SerializeField] private GameObject _terminalUI;
     [SerializeField] private TMP_InputField _inputField;
     [SerializeField] private TMP_Text _outputText;
     [SerializeField] private TMP_Text _consoleText;
     [SerializeField] private Button _submitButton;
     [SerializeField] private Button _clearButton;
+
+    [Header("Target")]
     [SerializeField] private SpriteRenderer _spriteRenderer;
     [SerializeField] private AudioSource _audioSource;
+    [SerializeField] private Sprite[] _availableSprites;
     [SerializeField] private AudioClip[] _soundClips;
 
-    [SerializeField] private Sprite[] _availableSprites;
+    [Header("Behaviour")]
+    [SerializeField, Min(1), Tooltip("РЎРєРѕР»СЊРєРѕ СЃС‚СЂРѕРє РґРµСЂР¶Р°С‚СЊ РІ Р»РѕРіРµ. Р”Р°Р»СЊС€Рµ СЃС‚Р°СЂС‹Рµ РІС‹С‚РµСЃРЅСЏСЋС‚СЃСЏ.")]
+    private int _maxOutputLines = 100;
+    [SerializeField, Min(0.01f), Tooltip("РњР°РєСЃРёРјР°Р»СЊРЅС‹Р№ РјР°СЃС€С‚Р°Р± РґР»СЏ <scale=>.")]
+    private float _maxScale = 25f;
+    [SerializeField, Min(0), Tooltip("РЎРєРѕР»СЊРєРѕ РїРѕСЃР»РµРґРЅРёС… РєРѕРјР°РЅРґ РїРѕРјРЅРёС‚СЊ РґР»СЏ СЃС‚СЂРµР»РѕРє РІРІРµСЂС…/РІРЅРёР·. 0 вЂ” РёСЃС‚РѕСЂРёСЏ РІС‹РєР»СЋС‡РµРЅР°.")]
+    private int _historyLimit = 20;
 
-    public event System.Action<string> OnCommandExecuted;
+    public event Action<string> OnCommandExecuted;
+
+    private const string WelcomeText =
+        "Р”РѕР±СЂРѕ РїРѕР¶Р°Р»РѕРІР°С‚СЊ РІ С‚РµСЂРјРёРЅР°Р» HTML.\nР’РІРµРґРёС‚Рµ РєРѕРјР°РЅРґСѓ (<noparse><help></noparse> вЂ” СЃРїРёСЃРѕРє):";
+
+    private readonly Dictionary<string, Sprite> _spritesByName = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, AudioClip> _soundsByName = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _outputLines = new List<string>();
+    private readonly List<string> _history = new List<string>();
+
+    private int _historyIndex;
+    private Coroutine _focusRoutine;
+
+    private Color _initialColor;
+    private Vector3 _initialScale;
+    private Quaternion _initialRotation;
+
+    // Р’СЃС‘, С‡С‚Рѕ РґРѕР»Р¶РЅРѕ РїРѕРєР°Р·Р°С‚СЊСЃСЏ РєР°Рє С‚РµРєСЃС‚, Р° РЅРµ РєР°Рє С‚РµРі TMP, РѕР±РѕСЂР°С‡РёРІР°РµРј СЃСЋРґР°.
+    private static string Plain(string text) => "<noparse>" + text + "</noparse>";
+
+    private void Awake()
+    {
+        if (_spriteRenderer != null)
+        {
+            _initialColor = _spriteRenderer.color;
+            _initialScale = _spriteRenderer.transform.localScale;
+            _initialRotation = _spriteRenderer.transform.rotation;
+        }
+        else
+        {
+            Debug.LogWarning("[HTMLTerminal] _spriteRenderer РЅРµ РЅР°Р·РЅР°С‡РµРЅ вЂ” РєРѕРјР°РЅРґС‹ РЅР°Рґ СЃРїСЂР°Р№С‚РѕРј СЂР°Р±РѕС‚Р°С‚СЊ РЅРµ Р±СѓРґСѓС‚.", this);
+        }
+
+        BuildLookups();
+    }
 
     private void OnEnable()
     {
-        _consoleText.text = "";
-        _submitButton.onClick.AddListener(HandleCommand);
-        _clearButton.onClick.AddListener(ClearConsole);
+        if (_submitButton != null) _submitButton.onClick.AddListener(HandleCommand);
+        if (_clearButton != null) _clearButton.onClick.AddListener(ClearConsole);
+        if (_inputField != null) _inputField.onSubmit.AddListener(HandleSubmit);
+
+        if (_consoleText != null) _consoleText.text = "";
+        if (_outputText != null && _outputLines.Count == 0) AppendOutput(WelcomeText);
+
+        FocusInput();
     }
 
     private void OnDisable()
     {
-        _consoleText.text = "";
-        _submitButton.onClick.RemoveListener(HandleCommand);
-        _clearButton.onClick.RemoveListener(ClearConsole);
+        if (_submitButton != null) _submitButton.onClick.RemoveListener(HandleCommand);
+        if (_clearButton != null) _clearButton.onClick.RemoveListener(ClearConsole);
+        if (_inputField != null)
+        {
+            _inputField.onSubmit.RemoveListener(HandleSubmit);
+            _inputField.DeactivateInputField();
+        }
+
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
+
+        if (_focusRoutine != null)
+        {
+            StopCoroutine(_focusRoutine);
+            _focusRoutine = null;
+        }
+
+        if (_consoleText != null) _consoleText.text = "";
     }
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Q))
-        {
-            ToggleTerminal(false);
-        }
+        if (_historyLimit <= 0 || _inputField == null || !_inputField.isFocused || _history.Count == 0) return;
+
+        if (Input.GetKeyDown(KeyCode.UpArrow)) NavigateHistory(-1);
+        else if (Input.GetKeyDown(KeyCode.DownArrow)) NavigateHistory(1);
     }
-    
+
+    // ---------- РџСѓР±Р»РёС‡РЅС‹Р№ API ----------
 
     public void ToggleTerminal(bool state)
     {
-        _terminalUI.SetActive(state);
-        if (state)
+        if (_terminalUI != null) _terminalUI.SetActive(state);
+        else gameObject.SetActive(state);
+
+        if (!state)
         {
-            _outputText.text = "Добро пожаловать в терминал HTML.\nВведите команду:";
-            _inputField.text = "";
-            _inputField.Select();
-            _inputField.ActivateInputField();
+            if (_inputField != null)
+            {
+                _inputField.text = "";
+                _inputField.DeactivateInputField();
+            }
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            return;
         }
+
+        if (_inputField != null) _inputField.text = "";
+        if (_outputLines.Count == 0) AppendOutput(WelcomeText);
+        FocusInput();
     }
 
     public void HandleCommand()
     {
-        string input = _inputField.text.Trim();
+        if (_inputField == null) return;
+        Execute(_inputField.text);
+    }
 
-        if (string.IsNullOrEmpty(input))
+    public void ClearConsole()
+    {
+        if (_consoleText != null) _consoleText.text = "";
+    }
+
+    // ---------- Р’С‹РїРѕР»РЅРµРЅРёРµ ----------
+
+    private void HandleSubmit(string value) => Execute(value);
+
+    private void Execute(string rawInput)
+    {
+        string input = rawInput == null ? "" : rawInput.Trim();
+
+        if (input.Length == 0)
         {
-            DisplayToConsole("Команда не введена.");
+            DisplayToConsole("Р’С‹ РЅРёС‡РµРіРѕ РЅРµ РІРІРµР»Рё.");
+            FocusInputImmediate();
             return;
         }
 
-        string result = ParseHTML(input);
+        PushHistory(input);
 
-        _outputText.text += $"\n> {input}";
-        _outputText.text += $"\n{result}";
+        string result = ParseCommand(input);
+
+        AppendOutput(Plain("> " + input));
+        if (!string.IsNullOrEmpty(result)) AppendOutput(result);
 
         DisplayToConsole(result);
 
-        _inputField.text = "";
-        _inputField.ActivateInputField();
+        if (_inputField != null)
+        {
+            _inputField.text = "";
+            FocusInputImmediate();
+        }
 
         OnCommandExecuted?.Invoke(input);
     }
 
-    private string ParseHTML(string input)
+    private string ParseCommand(string input)
     {
-        if (input.StartsWith("<b>") && input.EndsWith("</b>"))
-        {
-            string content = input.Substring(3, input.Length - 7);
-            return $"<b>{content}</b>";
-        }
-        else if (input.StartsWith("<i>") && input.EndsWith("</i>"))
-        {
-            string content = input.Substring(3, input.Length - 7);
-            return $"<i>{content}</i>";
-        }
-        else if (input.StartsWith("<color=") && input.Contains("</color>"))
-        {
-            int endIndex = input.IndexOf(">");
-            string color = input.Substring(7, endIndex - 7);
-            string content = input.Substring(endIndex + 1, input.Length - endIndex - 9);
+        string lower = input.ToLowerInvariant();
 
-            if (ColorUtility.TryParseHtmlString(color, out Color newColor))
-            {
-                _spriteRenderer.color = newColor;
-                return $"Цвет изменён на {color}.";
-            }
-            return $"Неверное значение цвета: {color}.";
-        }
-        else if (input.StartsWith("<sprite=") && input.EndsWith(">"))
+        if (lower == "<help>") return GetHelp();
+        if (lower == "<reset>") return ResetSprite();
+        if (lower == "<clear>")
         {
-            string spriteName = input.Substring(8, input.Length - 9);
-            Sprite newSprite = FindSpriteByName(spriteName);
-            if (newSprite != null)
-            {
-                _spriteRenderer.sprite = newSprite;
-                return $"Спрайт изменён на {spriteName}.";
-            }
-            return $"Спрайт '{spriteName}' не найден.";
+            _outputLines.Clear();
+            if (_outputText != null) _outputText.text = "";
+            return "Р›РѕРі РѕС‡РёС‰РµРЅ.";
         }
-        else if (input.StartsWith("<scale=") && input.EndsWith(">"))
-        {
-            string scaleValue = input.Substring(7, input.Length - 8);
-            if (float.TryParse(scaleValue, out float newScale))
-            {
-                _spriteRenderer.transform.localScale = new Vector3(newScale, newScale, 1);
-                return $"Масштаб изменён на {newScale}.";
-            }
-            return $"Неверное значение масштаба: {scaleValue}.";
-        }
-        else if (input.StartsWith("<opacity=") && input.EndsWith(">"))
-        {
-            string opacityValue = input.Substring(9, input.Length - 10);
-            if (int.TryParse(opacityValue, out int opacity) && opacity >= 0 && opacity <= 255)
-            {
-                float normalizedOpacity = opacity / 255f;
-                Color currentColor = _spriteRenderer.color;
-                _spriteRenderer.color = new Color(currentColor.r, currentColor.g, currentColor.b, normalizedOpacity);
 
-                return $"Прозрачность установлена на {opacity}.";
-            }
-            return $"Неверное значение прозрачности. Укажите значение от 0 до 255.";
-        }
-        else if (input.StartsWith("<rotate=") && input.EndsWith(">"))
-        {
-            string rotationValue = input.Substring(8, input.Length - 9);
-            if (float.TryParse(rotationValue, out float rotation))
-            {
-                _spriteRenderer.transform.Rotate(0, 0, rotation);
-                return $"Поворот изменён на дополнительные {rotation} градусов.";
-            }
-            return $"Неверное значение поворота: {rotationValue}.";
-        }
-        else if (input.StartsWith("<reset>"))
-        {
-            _spriteRenderer.color = Color.white;
-            _spriteRenderer.transform.localScale = Vector3.one;
-            _spriteRenderer.transform.rotation = Quaternion.identity;
-            return "Спрайт сброшен к настройкам по умолчанию.";
-        }
-        else if (input.StartsWith("<playsound=") && input.EndsWith(">"))
-        {
-            string soundName = input.Substring(11, input.Length - 12);
-            AudioClip sound = FindSoundByName(soundName);
-            if (sound != null)
-            {
-                _audioSource.PlayOneShot(sound);
-                return $"Воспроизведение звука: {soundName}.";
-            }
-            return $"Звук '{soundName}' не найден.";
-        }
-        else if (input.StartsWith("<help>"))
-        {
-            return "Доступные команды:\n" +
-                   //"<color=> - Изменить цвет объекта \n" +
-                   "<sprite=> - Изменить изображение объекта (после равно указывается название изображения)\n" +
-                   "<scale=> - Изменить масштаб объекта (после равно указывается значение от 0 до 25)\n" +
-                   "<opacity=> - Изменить прозрачность объекта (после равно указывается значение от 0 до 255)\n" +
-                   "<rotate=> - Повернуть объект на указанное количество градусов (после равно указывается значение)\n" +
-                   //"<reset> - Сбросить свойства объекта\n" +
-                   "<help> - Показать это меню помощи";
-        }
-        else
-        {
-            return "Неизвестная команда или неверный синтаксис";
-        }
+        // РЎРѕРґРµСЂР¶РёРјРѕРµ РїСЂСЏС‡РµРј РІ noparse: Р¶РёСЂРЅС‹Р№/РєСѓСЂСЃРёРІ СЂР°Р±РѕС‚Р°СЋС‚, Р° РІР»РѕР¶РµРЅРЅС‹Рµ С‚РµРіРё Р»РѕРі РЅРµ Р»РѕРјР°СЋС‚.
+        if (TryGetPairedTag(input, "b", out string bold)) return $"<b>{Plain(bold)}</b>";
+        if (TryGetPairedTag(input, "i", out string italic)) return $"<i>{Plain(italic)}</i>";
+
+        if (lower.StartsWith("<color=")) return ApplyColor(input);
+
+        if (TryGetParameter(input, "sprite", out string spriteName)) return ApplySprite(spriteName);
+        if (TryGetParameter(input, "scale", out string scaleValue)) return ApplyScale(scaleValue);
+        if (TryGetParameter(input, "opacity", out string opacityValue)) return ApplyOpacity(opacityValue);
+        if (TryGetParameter(input, "rotate", out string rotateValue)) return ApplyRotation(rotateValue);
+        if (TryGetParameter(input, "playsound", out string soundName)) return PlaySound(soundName);
+
+        return "РќРµРёР·РІРµСЃС‚РЅР°СЏ РєРѕРјР°РЅРґР°. Р’РІРµРґРёС‚Рµ " + Plain("<help>") + " РґР»СЏ СЃРїРёСЃРєР° РєРѕРјР°РЅРґ.";
     }
 
-    private Sprite FindSpriteByName(string name)
+    // ---------- РљРѕРјР°РЅРґС‹ ----------
+
+    private string ApplyColor(string input)
     {
-        foreach (Sprite sprite in _availableSprites)
+        const string open = "<color=";
+        const string close = "</color>";
+
+        int openEnd = input.IndexOf('>');
+        if (openEnd < 0 || !input.EndsWith(close, StringComparison.OrdinalIgnoreCase) ||
+            input.Length < openEnd + 1 + close.Length)
         {
-            if (sprite.name == name)
-                return sprite;
+            return "РћС€РёР±РєР° С„РѕСЂРјР°С‚Р°. РџСЂРёРјРµСЂ: " + Plain("<color=red>С‚РµРєСЃС‚</color>");
         }
-        return null;
+
+        string color = input.Substring(open.Length, openEnd - open.Length).Trim();
+        if (color.Length == 0)
+            return "РќРµ СѓРєР°Р·Р°РЅ С†РІРµС‚. РџСЂРёРјРµСЂ: " + Plain("<color=#FF0000>С‚РµРєСЃС‚</color>");
+
+        if (_spriteRenderer == null) return "РЎРїСЂР°Р№С‚ РЅРµ РЅР°Р·РЅР°С‡РµРЅ.";
+
+        if (ColorUtility.TryParseHtmlString(color, out Color newColor))
+        {
+            _spriteRenderer.color = newColor;
+            return $"Р¦РІРµС‚ СЃРїСЂР°Р№С‚Р° РёР·РјРµРЅС‘РЅ РЅР° {Plain(color)}.";
+        }
+
+        return $"РќРµ СѓРґР°Р»РѕСЃСЊ СЂР°СЃРїРѕР·РЅР°С‚СЊ С†РІРµС‚: {Plain(color)}.";
     }
 
-    private AudioClip FindSoundByName(string name)
+    private string ApplySprite(string spriteName)
     {
-        foreach (AudioClip sound in _soundClips)
+        if (_spriteRenderer == null) return "РЎРїСЂР°Р№С‚ РЅРµ РЅР°Р·РЅР°С‡РµРЅ.";
+        if (spriteName.Length == 0) return "РќРµ СѓРєР°Р·Р°РЅРѕ РёРјСЏ СЃРїСЂР°Р№С‚Р°.";
+
+        if (_spritesByName.TryGetValue(spriteName, out Sprite sprite))
         {
-            if (sound.name == name)
-                return sound;
+            _spriteRenderer.sprite = sprite;
+            return $"РЎРїСЂР°Р№С‚ РёР·РјРµРЅС‘РЅ РЅР° {Plain(spriteName)}.";
         }
-        return null;
+
+        return $"РЎРїСЂР°Р№С‚ {Plain("'" + spriteName + "'")} РЅРµ РЅР°Р№РґРµРЅ.";
+    }
+
+    private string ApplyScale(string value)
+    {
+        if (_spriteRenderer == null) return "РЎРїСЂР°Р№С‚ РЅРµ РЅР°Р·РЅР°С‡РµРЅ.";
+
+        if (!TryParseFloat(value, out float scale))
+            return $"РќРµРєРѕСЂСЂРµРєС‚РЅРѕРµ Р·РЅР°С‡РµРЅРёРµ РјР°СЃС€С‚Р°Р±Р°: {Plain(value)}.";
+
+        if (scale <= 0f || scale > _maxScale)
+            return $"РњР°СЃС€С‚Р°Р± РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ Р±РѕР»СЊС€Рµ 0 Рё РЅРµ Р±РѕР»СЊС€Рµ {_maxScale.ToString(CultureInfo.InvariantCulture)}.";
+
+        _spriteRenderer.transform.localScale = new Vector3(scale, scale, 1f);
+        return $"РњР°СЃС€С‚Р°Р± СЃРїСЂР°Р№С‚Р° РёР·РјРµРЅС‘РЅ РЅР° {scale.ToString(CultureInfo.InvariantCulture)}.";
+    }
+
+    private string ApplyOpacity(string value)
+    {
+        if (_spriteRenderer == null) return "РЎРїСЂР°Р№С‚ РЅРµ РЅР°Р·РЅР°С‡РµРЅ.";
+
+        if (!int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int opacity) ||
+            opacity < 0 || opacity > 255)
+        {
+            return "РќРµРєРѕСЂСЂРµРєС‚РЅР°СЏ РїСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ. Р’РІРµРґРёС‚Рµ С†РµР»РѕРµ С‡РёСЃР»Рѕ РѕС‚ 0 РґРѕ 255.";
+        }
+
+        Color current = _spriteRenderer.color;
+        _spriteRenderer.color = new Color(current.r, current.g, current.b, opacity / 255f);
+        return $"РќРµРїСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ РёР·РјРµРЅРµРЅР° РЅР° {opacity}.";
+    }
+
+    private string ApplyRotation(string value)
+    {
+        if (_spriteRenderer == null) return "РЎРїСЂР°Р№С‚ РЅРµ РЅР°Р·РЅР°С‡РµРЅ.";
+
+        if (!TryParseFloat(value, out float angle))
+            return $"РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ СѓРіРѕР» РїРѕРІРѕСЂРѕС‚Р°: {Plain(value)}.";
+
+        // РњРёРЅСѓСЃ вЂ” С‡С‚РѕР±С‹ РїРѕР»РѕР¶РёС‚РµР»СЊРЅС‹Р№ СѓРіРѕР» РєСЂСѓС‚РёР» РїРѕ С‡Р°СЃРѕРІРѕР№, РєР°Рє РЅР°РїРёСЃР°РЅРѕ РІ СЃРїСЂР°РІРєРµ.
+        _spriteRenderer.transform.Rotate(0f, 0f, -angle);
+        return $"РЎРїСЂР°Р№С‚ РїРѕРІС‘СЂРЅСѓС‚ РЅР° {angle.ToString(CultureInfo.InvariantCulture)}В° РїРѕ С‡Р°СЃРѕРІРѕР№ СЃС‚СЂРµР»РєРµ.";
+    }
+
+    private string PlaySound(string soundName)
+    {
+        if (_audioSource == null) return "РСЃС‚РѕС‡РЅРёРє Р·РІСѓРєР° РЅРµ РЅР°Р·РЅР°С‡РµРЅ.";
+        if (soundName.Length == 0) return "РќРµ СѓРєР°Р·Р°РЅРѕ РёРјСЏ Р·РІСѓРєР°.";
+
+        if (_soundsByName.TryGetValue(soundName, out AudioClip clip))
+        {
+            _audioSource.PlayOneShot(clip);
+            return $"Р’РѕСЃРїСЂРѕРёР·РІРѕРґРёС‚СЃСЏ Р·РІСѓРє: {Plain(soundName)}.";
+        }
+
+        return $"Р—РІСѓРє {Plain("'" + soundName + "'")} РЅРµ РЅР°Р№РґРµРЅ.";
+    }
+
+    private string ResetSprite()
+    {
+        if (_spriteRenderer == null) return "РЎРїСЂР°Р№С‚ РЅРµ РЅР°Р·РЅР°С‡РµРЅ.";
+
+        _spriteRenderer.color = _initialColor;
+        _spriteRenderer.transform.localScale = _initialScale;
+        _spriteRenderer.transform.rotation = _initialRotation;
+        return "РЎРїСЂР°Р№С‚ РІРѕР·РІСЂР°С‰С‘РЅ РІ РёСЃС…РѕРґРЅРѕРµ СЃРѕСЃС‚РѕСЏРЅРёРµ.";
+    }
+
+    private string GetHelp()
+    {
+        string maxScale = _maxScale.ToString(CultureInfo.InvariantCulture);
+
+        return "Р”РѕСЃС‚СѓРїРЅС‹Рµ РєРѕРјР°РЅРґС‹:\n" +
+               // Plain("<color=...>С‚РµРєСЃС‚</color>") + " - РёР·РјРµРЅРёС‚СЊ С†РІРµС‚ СЃРїСЂР°Р№С‚Р°\n" +  // СЃРєСЂС‹С‚Р°СЏ РєРѕРјР°РЅРґР°
+               // Plain("<reset>") + " - СЃР±СЂРѕСЃРёС‚СЊ СЃРїСЂР°Р№С‚\n" +                          // СЃРєСЂС‹С‚Р°СЏ РєРѕРјР°РЅРґР°
+               Plain("<sprite=РёРјСЏ>") + " - СЃРјРµРЅРёС‚СЊ СЃРїСЂР°Р№С‚\n" +
+               Plain("<scale=С‡РёСЃР»Рѕ>") + $" - РјР°СЃС€С‚Р°Р± СЃРїСЂР°Р№С‚Р° (0вЂ¦{maxScale})\n" +
+               Plain("<opacity=С‡РёСЃР»Рѕ>") + " - РЅРµРїСЂРѕР·СЂР°С‡РЅРѕСЃС‚СЊ (0вЂ¦255)\n" +
+               Plain("<rotate=С‡РёСЃР»Рѕ>") + " - РїРѕРІРѕСЂРѕС‚ РїРѕ С‡Р°СЃРѕРІРѕР№ СЃС‚СЂРµР»РєРµ РІ РіСЂР°РґСѓСЃР°С…\n" +
+               Plain("<playsound=РёРјСЏ>") + " - РїСЂРѕРёРіСЂР°С‚СЊ Р·РІСѓРє\n" +
+               Plain("<clear>") + " - РѕС‡РёСЃС‚РёС‚СЊ Р»РѕРі\n" +
+               Plain("<help>") + " - СЌС‚РѕС‚ СЃРїРёСЃРѕРє\n" +
+               "Enter вЂ” РІС‹РїРѕР»РЅРёС‚СЊ, в†‘/в†“ вЂ” РёСЃС‚РѕСЂРёСЏ РєРѕРјР°РЅРґ.";
+    }
+
+    // ---------- РџР°СЂСЃРёРЅРі ----------
+
+    private static bool TryGetPairedTag(string input, string tag, out string content)
+    {
+        string open = "<" + tag + ">";
+        string close = "</" + tag + ">";
+        content = null;
+
+        if (input.Length < open.Length + close.Length) return false;
+        if (!input.StartsWith(open, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!input.EndsWith(close, StringComparison.OrdinalIgnoreCase)) return false;
+
+        content = input.Substring(open.Length, input.Length - open.Length - close.Length);
+        return true;
+    }
+
+    private static bool TryGetParameter(string input, string name, out string value)
+    {
+        string open = "<" + name + "=";
+        value = null;
+
+        if (input.Length < open.Length + 1) return false;
+        if (!input.StartsWith(open, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!input.EndsWith(">")) return false;
+
+        value = input.Substring(open.Length, input.Length - open.Length - 1).Trim();
+        return true;
+    }
+
+    private static bool TryParseFloat(string value, out float result)
+    {
+        string normalized = value.Trim().Replace(',', '.');
+        return float.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out result)
+               && !float.IsNaN(result) && !float.IsInfinity(result);
+    }
+
+    // ---------- Р’С‹РІРѕРґ, РёСЃС‚РѕСЂРёСЏ, С„РѕРєСѓСЃ ----------
+
+    private void AppendOutput(string line)
+    {
+        _outputLines.Add(line);
+
+        int overflow = _outputLines.Count - _maxOutputLines;
+        if (overflow > 0) _outputLines.RemoveRange(0, overflow);
+
+        if (_outputText != null) _outputText.text = string.Join("\n", _outputLines);
     }
 
     private void DisplayToConsole(string message)
     {
-        _consoleText.text = message;
+        if (_consoleText != null) _consoleText.text = message;
     }
 
-    private void ClearConsole()
+    private void PushHistory(string input)
     {
-        _consoleText.text = "";
+        if (_historyLimit <= 0) return;
+
+        if (_history.Count == 0 || _history[_history.Count - 1] != input)
+            _history.Add(input);
+
+        int overflow = _history.Count - _historyLimit;
+        if (overflow > 0) _history.RemoveRange(0, overflow);
+
+        _historyIndex = _history.Count;
+    }
+
+    private void NavigateHistory(int direction)
+    {
+        _historyIndex = Mathf.Clamp(_historyIndex + direction, 0, _history.Count);
+        _inputField.text = _historyIndex == _history.Count ? "" : _history[_historyIndex];
+        _inputField.caretPosition = _inputField.text.Length;
+        _inputField.ForceLabelUpdate();
+    }
+
+    private void FocusInput()
+    {
+        if (_inputField == null) return;
+
+        if (_focusRoutine != null) StopCoroutine(_focusRoutine);
+        _focusRoutine = StartCoroutine(FocusNextFrame());
+    }
+
+    private IEnumerator FocusNextFrame()
+    {
+        yield return null; // РІ РєР°РґСЂРµ РІРєР»СЋС‡РµРЅРёСЏ UI С„РѕРєСѓСЃ С‡Р°СЃС‚Рѕ РЅРµ РІСЃС‚Р°С‘С‚
+
+        if (_inputField != null)
+        {
+            _inputField.Select();
+            _inputField.ActivateInputField();
+        }
+
+        _focusRoutine = null;
+    }
+
+    private void FocusInputImmediate()
+    {
+        if (_inputField == null) return;
+
+        _inputField.caretPosition = 0;
+        _inputField.ActivateInputField();
+    }
+
+    private void BuildLookups()
+    {
+        _spritesByName.Clear();
+        if (_availableSprites != null)
+        {
+            foreach (Sprite sprite in _availableSprites)
+            {
+                if (sprite != null && !_spritesByName.ContainsKey(sprite.name))
+                    _spritesByName.Add(sprite.name, sprite);
+            }
+        }
+
+        _soundsByName.Clear();
+        if (_soundClips != null)
+        {
+            foreach (AudioClip clip in _soundClips)
+            {
+                if (clip != null && !_soundsByName.ContainsKey(clip.name))
+                    _soundsByName.Add(clip.name, clip);
+            }
+        }
     }
 }
