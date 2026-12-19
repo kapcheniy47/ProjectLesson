@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 21fb866310d441746ba3e1695503cf66
+guid: 3ff93688e7826184e9d9ac1b61e6b7b3
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Pixels
+  - XYZKonpyuta ALT
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0
