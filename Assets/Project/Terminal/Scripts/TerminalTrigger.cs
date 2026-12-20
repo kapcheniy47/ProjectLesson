@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -7,8 +8,10 @@ public class TerminalTrigger : MonoBehaviour
     [SerializeField] private GameObject _buttonPrompt;
     [SerializeField] private KeyCode _buttonInteractionOpen = KeyCode.Q;
     [SerializeField] private KeyCode _buttonInteractionClose = KeyCode.Escape;
-    [SerializeField] private GameObject _pcObj;
-    [SerializeField] private GameObject _terminalObj;
+    [SerializeField, Tooltip("Может быть общим для всех триггеров.")]
+    private GameObject _pcObj;
+    [SerializeField, Tooltip("У каждого триггера свой.")]
+    private GameObject _terminalObj;
     [SerializeField] private PlayerMoveController _playerMoveController;
     [SerializeField] private Volume _terminalVolume;
     [SerializeField] private Camera _cameraPlayer;
@@ -24,16 +27,30 @@ public class TerminalTrigger : MonoBehaviour
     [SerializeField] private AnimationCurve _closeCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
     [SerializeField][Range(0f, 1f)] private float _closeTargetWeight = 0f;
 
+    // Какой триггер сейчас держит открытый терминал. Остальные в это время молчат.
+    private static TerminalTrigger _activeTrigger;
+    private static readonly List<TerminalTrigger> _instances = new List<TerminalTrigger>();
+
     private bool _isPlayerInside;
     private Coroutine _transitionCoroutine;
     private int _defaultCullingMask;
 
     private bool IsTerminalOpen => _terminalObj != null && _terminalObj.activeSelf;
+    private bool IsActive => _activeTrigger == this;
 
     private void Awake()
     {
         if (_cameraPlayer != null)
             _defaultCullingMask = _cameraPlayer.cullingMask;
+
+        // _pcObj общим быть может, а вот терминалы обязаны быть разными.
+        foreach (TerminalTrigger other in _instances)
+        {
+            if (_terminalObj != null && _terminalObj == other._terminalObj)
+                Debug.LogWarning($"[TerminalTrigger] '{gameObject.name}' и '{other.gameObject.name}' ссылаются на один _terminalObj ({_terminalObj.name}). У каждого триггера должен быть свой терминал.", this);
+        }
+
+        _instances.Add(this);
     }
 
     private void Start()
@@ -46,23 +63,53 @@ public class TerminalTrigger : MonoBehaviour
         if (_buttonPrompt != null) _buttonPrompt.SetActive(false);
     }
 
+    private void OnDisable()
+    {
+        if (_transitionCoroutine != null)
+        {
+            StopCoroutine(_transitionCoroutine);
+            _transitionCoroutine = null;
+        }
+
+        if (!IsActive) return;
+
+        // Наш объект выключили с открытым терминалом — убираем всё сами, без корутин.
+        _activeTrigger = null;
+
+        if (_terminalObj != null) _terminalObj.SetActive(false);
+        if (_pcObj != null) _pcObj.SetActive(false);
+        if (_terminalVolume != null) _terminalVolume.weight = _closeTargetWeight;
+
+        RestoreWorld();
+    }
+
+    private void OnDestroy()
+    {
+        _instances.Remove(this);
+
+        if (!IsActive) return;
+
+        _activeTrigger = null;
+        RestoreWorld();
+    }
+
     private void Update()
     {
-        // Терминал открыт — Q не читаем ВООБЩЕ, она уходит в ввод текста.
-        if (IsTerminalOpen)
+        // Открыт чужой терминал — не трогаем ни ПК, ни камеру, ни игрока.
+        if (_activeTrigger != null && !IsActive) return;
+
+        if (IsActive)
         {
+            // Самолечение только для СВОЕГО терминала.
+            if (_terminalObj != null && !_terminalObj.activeSelf)
+            {
+                CloseTerminal();
+                return;
+            }
+
             if (Input.GetKeyDown(_buttonInteractionClose))
                 CloseTerminal();
 
-            return;
-        }
-
-        // Watchdog: терминал выключил кто-то другой — дочищаем за ним,
-        // иначе ПК остаётся висеть, а управление игроком отключено навсегда.
-        if (_pcObj != null && _pcObj.activeSelf)
-        {
-            Debug.LogWarning("[TerminalTrigger] _terminalObj выключен извне. Другой скрипт закрывает терминал напрямую — дочищаю состояние.", this);
-            CloseTerminal();
             return;
         }
 
@@ -87,7 +134,9 @@ public class TerminalTrigger : MonoBehaviour
         {
             _isPlayerInside = false;
             if (_buttonPrompt != null) _buttonPrompt.SetActive(false);
-            CloseTerminal();
+
+            // Закрываем, только если терминал открыл именно этот триггер.
+            if (IsActive) CloseTerminal();
         }
     }
 
@@ -100,28 +149,45 @@ public class TerminalTrigger : MonoBehaviour
         }
 
         if (_pcObj == null)
-            Debug.LogWarning("[TerminalTrigger] _pcObj не назначен в инспекторе — ПК не будет включаться/выключаться.", this);
+            Debug.LogWarning("[TerminalTrigger] _pcObj не назначен в инспекторе.", this);
+
+        // Если каким-то образом открыт другой терминал — сначала закрываем его.
+        if (_activeTrigger != null && _activeTrigger != this)
+            _activeTrigger.CloseTerminal();
+
+        _activeTrigger = this;
 
         if (_cameraPlayer != null)
             _cameraPlayer.cullingMask &= ~_lightLayerMask.value;
 
         _terminalObj.SetActive(true);
         if (_pcObj != null) _pcObj.SetActive(true);
-        if (_playerMoveController != null) _playerMoveController.enabled = false;
+
+        if (_playerMoveController != null)
+            _playerMoveController.enabled = false;
+        else
+            Debug.LogWarning("[TerminalTrigger] _playerMoveController не назначен — игрок сможет двигаться при открытом терминале.", this);
 
         StartTransition(open: true);
     }
 
     public void CloseTerminal()
     {
-        bool wasOpen = IsTerminalOpen;
+        bool wasActive = IsActive;
 
-        // Гасим оба объекта безусловно — что бы ни случилось, ПК не останется висеть.
+        // Наш терминал не открыт — чужой ПК и чужой мир не трогаем.
+        if (!wasActive && !IsTerminalOpen) return;
+
         if (_terminalObj != null) _terminalObj.SetActive(false);
-        if (_pcObj != null) _pcObj.SetActive(false);
 
-        if (_cameraPlayer != null) _cameraPlayer.cullingMask = _defaultCullingMask;
-        if (_playerMoveController != null) _playerMoveController.enabled = true;
+        // Общий ПК гасит только тот, кто его включал.
+        if (wasActive && _pcObj != null) _pcObj.SetActive(false);
+
+        if (wasActive)
+        {
+            _activeTrigger = null;
+            RestoreWorld();
+        }
 
         if (_terminalObj == null)
         {
@@ -134,12 +200,20 @@ public class TerminalTrigger : MonoBehaviour
             return;
         }
 
-        // Переход запускаем, только если есть что гасить.
-        bool needFade = _terminalVolume != null &&
+        bool needFade = wasActive && _terminalVolume != null &&
                         !Mathf.Approximately(_terminalVolume.weight, _closeTargetWeight);
 
-        if (wasOpen || needFade)
+        if (wasActive || needFade)
             StartTransition(open: false);
+    }
+
+    private void RestoreWorld()
+    {
+        if (_cameraPlayer != null)
+            _cameraPlayer.cullingMask = _defaultCullingMask;
+
+        if (_playerMoveController != null)
+            _playerMoveController.enabled = true;
     }
 
     // ------- Плавный переход ---------
